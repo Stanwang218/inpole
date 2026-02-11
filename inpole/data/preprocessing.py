@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from .utils import get_feature_names
-from .data_handler import get_data_handler_from_config
+from .data import get_data_handler_from_config
 from ..utils import load_config
 from ..visualization import load_best_pipeline
 

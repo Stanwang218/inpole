@@ -27,7 +27,7 @@ from sklearn.compose import (
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.impute import SimpleImputer
 from sklearn.ensemble import ExtraTreesClassifier
-
+from sklearn.datasets import load_iris
 from . import hparam_registry
 from .utils import shift_variable
 
@@ -40,84 +40,9 @@ __all__ = [
     'RAData',
     'ADNIData',
     'SepsisData',
-    'COPDData'
+    'COPDData',
+    'TESTData'
 ]
-
-
-def is_treatment_switch(config, index=None):
-    experiment = config['experiment']
-    # We load data for the state S_t = A_{t-1}, meaning that X only contains
-    # the previous treatment.
-    kwargs = deepcopy(config['data'])
-    kwargs['include_context_variables'] = False
-    kwargs['include_previous_treatment'] = True
-    kwargs['aggregate_history'] = False
-    kwargs['shift_periods'] = 0
-    if experiment == 'sepsis':
-        Y_prev, y, _groups = SepsisData(**kwargs).load()
-        Y_prev_discrete = Y_prev.apply(discretize_doses, raw=True, num_levels=5)
-        _, y_prev = np.unique(Y_prev_discrete, axis=0, return_inverse=True)
-    elif experiment  == 'ra':
-        y_prev, y, _groups = RAData(**kwargs).load()
-        y_prev = y_prev.prev_therapy  # Convert dataframe to series
-    else:
-        raise ValueError(f"Experiment '{experiment}' not supported.")
-    switch = (y != y_prev)
-    # For Sepsis, `switch` is a NumPy array. For RA, `switch` is a pandas series.
-    return switch if index is None else switch[index]
-
-
-def get_data_handler_class(name):
-    return globals()[name]
-
-
-def get_data_handler_from_config(config):
-    experiment = config['experiment']
-    try:
-        data_handler_name = experiment.upper() + 'Data'
-        data_handler_class = get_data_handler_class(data_handler_name)
-    except KeyError:
-        try:
-            data_handler_name = experiment.capitalize() + 'Data'
-            data_handler_class = get_data_handler_class(data_handler_name)
-        except KeyError:
-            raise ValueError(f"Unknown experiment: {experiment}.")
-    return data_handler_class(**config['data'])
-
-
-def discretize_doses(doses, num_levels):
-    """Discretize continuous treatment doses into `num_levels` levels.
-
-    Parameters
-    ----------
-    doses : DataFrame of shape (n_samples,)
-        Raw data.
-
-    Returns
-    -------
-    discrete_doses : NumPy array of shape (n_samples,)
-        Discrete doses (values between 0 and `num_levels-1`).
-    """
-    discrete_doses = np.zeros_like(doses)  # 0 is default (zero dose)
-    is_nonzero = doses > 0
-    ranked_nonzero_doses = rankdata(doses[is_nonzero]) / np.sum(is_nonzero)
-    discrete_nonzero_doses = np.digitize(
-        ranked_nonzero_doses,
-        bins=np.linspace(0, 1, num=num_levels),
-        right=True
-    )
-    discrete_doses[is_nonzero] = discrete_nonzero_doses
-    return discrete_doses
-
-
-class FunctionTransformer(preprocessing.FunctionTransformer):
-    def fit(self, X, y, agg_index=None):
-        if self.kw_args is None:
-            self.kw_args = {'agg_index': agg_index}
-        else:
-            self.kw_args['agg_index'] = agg_index
-        return super().fit(X, y)
-
 
 class Data(ABC):
     def __init__(
@@ -305,7 +230,20 @@ class Data(ABC):
         if self.path.endswith('.csv'):
             data = pd.read_csv(self.path)
         elif self.path.endswith('.pkl'):
-            data = pd.read_pickle(self.path)
+            # data = load_iris(as_frame=True)
+            d = load_iris( as_frame=True)
+            data: pd.DataFrame = d['data']
+            data['target'] = d['target']
+            X = data[data.columns[:-1]]
+            # X = d['data']
+            print(X.shape)
+            y = d['target']
+            # data = d['data']
+
+            # data['target'] = d['target']
+            # data = pd.read_pickle(self.path)
+            # print(self.sample_size, self.include_context_variables, 
+            #       self.TREATMENT)
         else:
             file_format = self.path.split('.')[-1]
             raise ValueError(f"Unknown file format: {file_format}.")
@@ -317,37 +255,36 @@ class Data(ABC):
             X = pd.DataFrame(index=data.index)
         elif hasattr(self, 'FEATURES'):
             X = data[self.FEATURES]
-        else:
-            columns = self.TREATMENT + [self.GROUP] \
-                if isinstance(self.TREATMENT, list) else [self.TREATMENT, self.GROUP]
-            X = data.drop(columns=columns)
+        # else:
+        #     columns = self.TREATMENT + [self.GROUP] \
+        #         if isinstance(self.TREATMENT, list) else [self.TREATMENT, self.GROUP]
+        #     X = data.drop(columns=columns)
 
-        assert not any(['agg' in c for c in X.columns])
+        # assert not any(['agg' in c for c in X.columns])
         
-        if isinstance(self.TREATMENT, list):
-            Y = data[self.TREATMENT]
-            Y_discrete = Y.apply(discretize_doses, raw=True,
-                                 num_levels=self.num_levels)
-            _, y = np.unique(Y_discrete, axis=0, return_inverse=True)
-        else:
-            y = data[self.TREATMENT]
-        
-        groups = data[self.GROUP]
+        # if isinstance(self.TREATMENT, list):
+        #     Y = data[self.TREATMENT]
+        #     Y_discrete = Y.apply(discretize_doses, raw=True,
+        #                          num_levels=self.num_levels)
+        #     _, y = np.unique(Y_discrete, axis=0, return_inverse=True)
+        # else:
+        # y = data['target']
+        # groups = data[self.GROUP]
 
-        if self.include_previous_treatment:
-            X = self._add_previous_treatment(X, data)
-        else:
-            X = self._remove_previous_treatment(X)
+        # if self.include_previous_treatment:
+        #     X = self._add_previous_treatment(X, data)
+        # else:
+        #     X = self._remove_previous_treatment(X)
         
-        if self.aggregate_history:
-            X = self._add_columns_to_aggregate(X)
+        # if self.aggregate_history:
+        #     X = self._add_columns_to_aggregate(X)
         
-        X, y, groups = self._manipulate(X, y, groups, data)
+        # X, y, groups = self._manipulate(X, y, groups, data)
 
-        if self.shift_periods > 0:
-            X = self._add_shifted_inputs(X, groups)
+        # if self.shift_periods > 0:
+        #     X = self._add_shifted_inputs(X, groups)
         
-        return X, y, groups
+        return X, y, None
 
     def _add_shifted_inputs(self, X, groups):
         grouped = X.groupby(groups)
@@ -418,6 +355,7 @@ class Data(ABC):
 
     def get_splits(self):
         X, y, groups = self.load()
+        return (X, y), (X, y), (X, y) 
         return self._split_grouped_data(X, y, groups)
 
 
@@ -709,3 +647,119 @@ class COPDData(Data):
             (continuous_transformer, continuous_columns),
             remainder='passthrough'
         )
+
+class TESTData(Data):
+    TREATMENT = [
+        'Fluids_intakes',
+        'sedation'
+    ]
+    GROUP = 'PatientID'
+    def __init__(self, *, num_levels=5, **kwargs):
+        self.num_levels = num_levels
+        if 'fillna_value' not in kwargs:
+            kwargs['fillna_value'] = 0
+        super().__init__(**kwargs)
+    
+    def get_column_transformer(self, cont_feat_trans):
+        categorical_columns = make_column_selector(dtype_include='object')
+        categorical_transformer = Pipeline(
+            steps=[
+                ('imputer', SimpleImputer(strategy='most_frequent')),
+                ('encoder', OneHotEncoder(handle_unknown='ignore'))
+            ]
+        )
+
+        continuous_columns = make_column_selector(dtype_include='float64')
+        continuous_transformer = Pipeline(
+            steps=[
+                ('imputer', SimpleImputer(strategy='mean')),
+                ('scaler', StandardScaler())
+            ]
+        )
+
+        return make_column_transformer(
+            (categorical_transformer, categorical_columns),
+            (continuous_transformer, continuous_columns),
+            remainder='passthrough'
+        )
+
+
+def is_treatment_switch(config, index=None):
+    experiment = config['experiment']
+    # We load data for the state S_t = A_{t-1}, meaning that X only contains
+    # the previous treatment.
+    kwargs = deepcopy(config['data'])
+    kwargs['include_context_variables'] = False
+    kwargs['include_previous_treatment'] = True
+    kwargs['aggregate_history'] = False
+    kwargs['shift_periods'] = 0
+    if experiment == 'sepsis':
+        Y_prev, y, _groups = SepsisData(**kwargs).load()
+        Y_prev_discrete = Y_prev.apply(discretize_doses, raw=True, num_levels=5)
+        _, y_prev = np.unique(Y_prev_discrete, axis=0, return_inverse=True)
+    elif experiment  == 'ra':
+        y_prev, y, _groups = RAData(**kwargs).load()
+        y_prev = y_prev.prev_therapy  # Convert dataframe to series
+    else:
+        raise ValueError(f"Experiment '{experiment}' not supported.")
+    switch = (y != y_prev)
+    # For Sepsis, `switch` is a NumPy array. For RA, `switch` is a pandas series.
+    return switch if index is None else switch[index]
+
+
+def get_data_handler_class(name):
+    # print(globals())
+    return globals()[name]
+
+
+def get_data_handler_from_config(config) -> Data:
+    experiment = config['experiment']
+    # print(experiment)
+    try:
+        data_handler_name = experiment.upper() + 'Data'
+        data_handler_class = get_data_handler_class(data_handler_name)
+    except KeyError:
+        try:
+            data_handler_name = experiment.capitalize() + 'Data'
+            data_handler_class = get_data_handler_class(data_handler_name)
+        except KeyError:
+            raise ValueError(f"Unknown experiment: {experiment}.")
+    return data_handler_class(**config['data'])
+
+
+def discretize_doses(doses, num_levels):
+    """Discretize continuous treatment doses into `num_levels` levels.
+
+    Parameters
+    ----------
+    doses : DataFrame of shape (n_samples,)
+        Raw data.
+
+    Returns
+    -------
+    discrete_doses : NumPy array of shape (n_samples,)
+        Discrete doses (values between 0 and `num_levels-1`).
+    """
+    discrete_doses = np.zeros_like(doses)  # 0 is default (zero dose)
+    is_nonzero = doses > 0
+    ranked_nonzero_doses = rankdata(doses[is_nonzero]) / np.sum(is_nonzero)
+    discrete_nonzero_doses = np.digitize(
+        ranked_nonzero_doses,
+        bins=np.linspace(0, 1, num=num_levels),
+        right=True
+    )
+    discrete_doses[is_nonzero] = discrete_nonzero_doses
+    return discrete_doses
+
+
+class FunctionTransformer(preprocessing.FunctionTransformer):
+    def fit(self, X, y, agg_index=None):
+        if self.kw_args is None:
+            self.kw_args = {'agg_index': agg_index}
+        else:
+            self.kw_args['agg_index'] = agg_index
+        return super().fit(X, y)
+    
+    # 
+
+

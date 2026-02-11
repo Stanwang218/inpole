@@ -1,7 +1,7 @@
-experiment: ra
+experiment: TEST
 
 results:
-  path: /mimer/NOBACKUP/groups/inpole/results/ra
+  path: /Users/code/python/phd/inpole/configs
   sort_by: auc_macro
 
 metrics:
@@ -43,12 +43,12 @@ data:
 
 estimators:
   seed: 0
-  rdt:
+  sdt:
     module__prediction: max
-  truncated_rdt:
-    module__prediction: max
-  dt:
-    num_ccp_alphas: 10
+  # truncated_rdt:
+  #   module__prediction: max
+  # dt:
+  #   num_ccp_alphas: 10
 
 hparams:
   seed: 0

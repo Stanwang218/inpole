@@ -31,24 +31,26 @@ def is_net_estimator(estimator_name):
 
 def train(config, estimator_name):
     pipeline = create_pipeline(config, estimator_name)
+
     preprocessor, estimator = pipeline.named_steps.values()
 
     data_handler = get_data_handler_from_config(config)
 
-    if data_handler.aggregate_history:
+    if data_handler.aggregate_history: # False
         assert not expects_groups(estimator)
 
     data_train, data_valid, _ = data_handler.get_splits()
     X_train, y_train = data_train
     X_valid, y_valid = data_valid
+    
 
     if estimator_name.startswith('truncated'):
         X_train = drop_shifted_columns(X_train)
         X_valid = drop_shifted_columns(X_valid)
 
-    if not expects_groups(estimator) and not data_handler.aggregate_history:
-        X_train = X_train.drop(columns=data_handler.GROUP)
-        X_valid = X_valid.drop(columns=data_handler.GROUP)
+    # if not expects_groups(estimator) and not data_handler.aggregate_history:
+    #     X_train = X_train.drop(columns=data_handler.GROUP)
+    #     X_valid = X_valid.drop(columns=data_handler.GROUP)
 
     fit_params = {}
 
@@ -75,6 +77,8 @@ def train(config, estimator_name):
         fit_params['estimator__preprocessor'] = preprocessor
 
     pipeline.fit(X_train, y_train, **fit_params)
+    
+    exit()
     
     return pipeline
 

@@ -6,7 +6,9 @@ from os.path import join
 from amhelpers.config_parsing import load_config
 from amhelpers.amhelpers import save_yaml
 from amhelpers.amhelpers import create_results_dir_from_config
+import sys
 
+sys.path.append(join(os.path.dirname(__file__), '..'))
 from inpole import ESTIMATORS
 from inpole.train_predict import train, predict
 from inpole.data import get_data_handler_from_config
@@ -14,8 +16,8 @@ from inpole.data import get_data_handler_from_config
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--config_path', type=str, required=True)
-    parser.add_argument('--estimator', type=str, choices=ESTIMATORS, required=True)
+    parser.add_argument('--config_path', type=str, default='/Users/code/python/phd/inpole/configs/ra.yaml')
+    parser.add_argument('--estimator', type=str, choices=ESTIMATORS, default='sdt')
     parser.add_argument('--new_out_dir', action='store_true')
     parser.add_argument('--predict_only', action='store_true')
     args = parser.parse_args()
@@ -31,7 +33,7 @@ if __name__ == '__main__':
         results_path, config = create_results_dir_from_config(
             config, args.estimator, update_config=True
         )
-        save_yaml(config, results_path, 'config')
+        # save_yaml(config, results_path, 'config')
 
     # Train or load model.
     f_pipeline = join(config['results']['path'], 'pipeline.pkl')

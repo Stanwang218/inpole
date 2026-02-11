@@ -10,8 +10,8 @@ from scipy.special import softmax
 from skorch.utils import params_for
 
 from ..utils import compute_squared_distances
-from ..tree import get_node_indices_per_layer, draw_tree
-
+from ..tree import get_node_indices_per_layer, draw_tree, Tree
+from typing import List
 
 ALL_NODE_MODULES = [
     'inner_nodes',
@@ -95,7 +95,7 @@ class SDT(nn.Module):
         self.input_dim = input_dim
         self.output_dim = output_dim
         
-        self.tree = tree
+        self.tree: Tree = tree
         self.prediction = prediction
 
         self._validate_parameters()
@@ -126,7 +126,7 @@ class SDT(nn.Module):
     def forward(self, X, predict_only=False):
         path_probas, penalty, all_path_probas, thresholds = self._forward(X)
 
-        if self.prediction == 'max':
+        if self.prediction == 'max': # by default
             masked_path_probas = self._mask_path_probas(path_probas)
             logits = self.leaf_nodes(masked_path_probas)
         elif self.prediction == 'mean':
@@ -142,15 +142,14 @@ class SDT(nn.Module):
     def _forward(self, X):
         device = X.device
         batch_size = X.size()[0]
-        X = self._data_augment(X)
-
+        X = self._data_augment(X) # add bias 
         if isinstance(self.inner_nodes, UnidimensionalInnerNodes):
             path_probas, thresholds = self.inner_nodes(X)
         else:
-            path_probas = self.inner_nodes(X)
+            path_probas = self.inner_nodes(X) # batch_size, inner_nodes
             thresholds = torch.full_like(path_probas.detach(), np.nan)
         
-        path_probas = torch.unsqueeze(path_probas, dim=2)
+        path_probas = torch.unsqueeze(path_probas, dim=2) # 
         path_probas = torch.cat((1 - path_probas, path_probas), dim=2)
 
         mu = X.data.new(batch_size, 1, 1).fill_(1.0)
@@ -158,7 +157,7 @@ class SDT(nn.Module):
 
         all_path_probas = [mu.view(batch_size, -1)]
         
-        full_node_indices_per_layer = get_node_indices_per_layer(self.tree.depth)
+        full_node_indices_per_layer: dict[int, List] = get_node_indices_per_layer(self.tree.depth)
         
         # Propagate through the tree to compute the final path probabilities
         # and the regularization term.

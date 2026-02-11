@@ -25,3 +25,8 @@ pip install -e git+https://github.com/Trusted-AI/AIX360.git#egg=aix360[rbm] --sr
 
 # Install the remaining packages using Poetry.
 poetry install
+
+python scripts/train_predict.py \
+    --config_path configs/ra.yaml \
+    --estimator sdt \
+    --new_out_dir

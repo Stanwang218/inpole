@@ -5,11 +5,11 @@ from functools import partial
 from contextlib import contextmanager
 
 import rulefit
-import riskslim
+# import riskslim
 import numpy as np
 import pandas as pd
 from scipy.special import expit
-from fasterrisk.fasterrisk import RiskScoreOptimizer, RiskScoreClassifier
+# from fasterrisk.fasterrisk import RiskScoreOptimizer, RiskScoreClassifier
 from amhelpers.metrics import ece, sce
 
 import torch
@@ -26,11 +26,14 @@ import sklearn.dummy as dummy
 import sklearn.tree as tree
 import sklearn.metrics as metrics
 
-from FRLOptimization import (
-    mine_antecedents,
-    learn_FRL,
-    display_rule_list
-)
+# from inpole import mine_antecedents, learn_FRL, display_rule_list
+# from ...lib.FRLOptimization import mine_antecedents, learn_FRL, display_rule_list
+# from models import mine_antecedents, learn_FRL, display_rule_list
+# from FRLOptimization import (
+#     mine_antecedents,
+#     learn_FRL,
+#     display_rule_list
+# )
 
 from .utils import plot_save_stats
 from ..utils import (
@@ -171,20 +174,20 @@ class ClassifierMixin:
                 yp = self.predict_proba(X)[:, 1]
                 return metrics.brier_score_loss(y, yp, **kwargs)
 
-        if metric == 'ece':
-            yp = self.predict_proba(X)
-            if yp.shape[1] == 2: yp = yp[:, 1]
-            return ece(y, yp)
+        # if metric == 'ece':
+        #     yp = self.predict_proba(X)
+        #     if yp.shape[1] == 2: yp = yp[:, 1]
+        #     return ece(y, yp)
         
-        if metric == 'sce':
-            n_classes = len(self.classes_)
-            if n_classes == 2:
-                # SCE is not defined for binary classification.
-                return float('nan')
-            else:
-                y = np.eye(n_classes)[y]
-                yp = self.predict_proba(X)
-                return sce(y, yp)
+        # if metric == 'sce':
+        #     n_classes = len(self.classes_)
+        #     if n_classes == 2:
+        #         # SCE is not defined for binary classification.
+        #         return float('nan')
+        #     else:
+        #         y = np.eye(n_classes)[y]
+        #         yp = self.predict_proba(X)
+        #         return sce(y, yp)
     
     def compute_auc(self, net, X, y, **kwargs):
         return net.score(X, y, metric='auc', **kwargs)
@@ -439,7 +442,10 @@ class SoftDecisionTreeClassifier(NeuralNetClassifier):
             # Use a decision stump as a default tree
             # to avoid errors when initializing the optimizer.
             kwargs['tree'] = create_decision_stump()
+        # print(kwargs)
+        # kwargs.pop('tree')
         module = self.initialized_instance(self.module, kwargs)
+        # Will call the constructor function
         self.module_ = module
         return self
     
@@ -500,7 +506,7 @@ class SoftDecisionTreeClassifier(NeuralNetClassifier):
         print("Leaf node indices:", self.tree_.leaf_nodes.keys())
         print('\n\n\n')
     
-    def fit(self, X, y, **fit_params):
+    def fit(self, X, y, **fit_params): # fit_params contains X_valid and y_valid
         if not self.grow_incrementally:
             self.tree_ = create_decision_tree(self.max_depth)
             return super().fit(X, y, **fit_params)
@@ -511,8 +517,18 @@ class SoftDecisionTreeClassifier(NeuralNetClassifier):
         self.set_params(callbacks__checkpoint__fn_prefix=f'initial_best_')
         
         self.initialize()
+        """
+        check_training_readiness()
+        initialize_callbacks
+        initialize_module -> rewrite
+        initialize_criterion
+        initialize_optimizer
+        initialize_history
+        validate_params
+        """
         with self._current_prefix('initial_'):
-            self.partial_fit(X, y, **fit_params)
+            self.partial_fit(X, y, **fit_params) 
+            # the method for neural net
 
         if self.verbose:
             self._print_weights("initial optimization")
@@ -659,6 +675,16 @@ class SoftDecisionTreeClassifier(NeuralNetClassifier):
         graph = self.module_._draw_tree(features, labels)
         graph.render('tree%s' % suffix, self.results_path, view=False, format='png')
 
+
+# model = SoftDecisionTreeClassifier(results_path='/Users/code/python/phd/inpole/inpole/models', initial_depth=2, max_depth=3, grow_incrementally=True, module=nn.Module)
+
+# from sklearn.datasets import load_iris
+
+# X, y = load_iris(return_X_y=True)
+
+# model.fit(X, y)
+
+# exit()
 
 class PrototypeClassifier(NeuralNetClassifier):
     loss_terms = [

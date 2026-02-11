@@ -1,6 +1,6 @@
 import math
 import graphviz
-
+from typing import List, Dict, Optional
 
 def create_decision_tree(depth):
     tree = create_decision_stump()
@@ -20,13 +20,73 @@ def create_decision_stump():
     return stump.split_node(index=0)
 
 
+class Node:
+    def __init__(
+        self,
+        index,
+        parent=None,
+        left_child=None,
+        right_child=None
+    ):
+        self.index = index
+        self.parent = parent
+        self.left_child = left_child
+        self.right_child = right_child
+
+    def remove_child(self, child):
+        if child == self.left_child:
+            self.left_child = None
+        elif child == self.right_child:
+            self.right_child = None
+        else:
+            raise ValueError(
+                f"Child node with index {child.index} is not a child "
+                f"of node with index {self.index}."
+            )
+
+    def remove_children(self):
+        self.left_child = None
+        self.right_child = None
+    
+    def add_children(self):
+        left_child = Node(
+            index=2 * self.index + 1,
+            parent=self,
+        )
+        right_child = Node(
+            index=2 * self.index + 2,
+            parent=self,
+        )
+        self.left_child = left_child
+        self.right_child = right_child
+    
+    @property
+    def layer_index(self):
+        return int(math.log2(self.index + 1))
+
+    @property
+    def is_suboptimal(self):
+        return getattr(
+            self, '_is_suboptimal', self.is_leaf
+        )
+    
+    @property
+    def is_leaf(self):
+        return len(self.children) == 0
+
+    @property
+    def children(self):
+        return [child for child in [self.left_child, self.right_child] if child is not None]
+
+
+
 class Tree:
     def __init__(self, nodes=[]):
         self.nodes = {node.index: node for node in nodes}
         self._update()
 
     def split_node(self, index):
-        node = self.nodes[index]
+        node : Node = self.nodes[index]
         assert node.index == index
         node.add_children()
         for child in node.children:
@@ -128,7 +188,7 @@ class Tree:
         return suboptimal_leaves
 
     @property
-    def inner_nodes(self):
+    def inner_nodes(self) -> Dict[int, Node]:
         return self.sorted_inner_nodes
     
     @property
@@ -200,64 +260,6 @@ class Tree:
         self.bottom_layer_aligned_leaf_node_indices = \
             [i - shift for i in self.bottom_layer_aligned_leaf_node_indices]
 
-
-class Node:
-    def __init__(
-        self,
-        index,
-        parent=None,
-        left_child=None,
-        right_child=None
-    ):
-        self.index = index
-        self.parent = parent
-        self.left_child = left_child
-        self.right_child = right_child
-
-    def remove_child(self, child):
-        if child == self.left_child:
-            self.left_child = None
-        elif child == self.right_child:
-            self.right_child = None
-        else:
-            raise ValueError(
-                f"Child node with index {child.index} is not a child "
-                f"of node with index {self.index}."
-            )
-
-    def remove_children(self):
-        self.left_child = None
-        self.right_child = None
-    
-    def add_children(self):
-        left_child = Node(
-            index=2 * self.index + 1,
-            parent=self,
-        )
-        right_child = Node(
-            index=2 * self.index + 2,
-            parent=self,
-        )
-        self.left_child = left_child
-        self.right_child = right_child
-    
-    @property
-    def layer_index(self):
-        return int(math.log2(self.index + 1))
-
-    @property
-    def is_suboptimal(self):
-        return getattr(
-            self, '_is_suboptimal', self.is_leaf
-        )
-    
-    @property
-    def is_leaf(self):
-        return len(self.children) == 0
-
-    @property
-    def children(self):
-        return [child for child in [self.left_child, self.right_child] if child is not None]
 
 
 def get_node_indices_per_layer(depth):

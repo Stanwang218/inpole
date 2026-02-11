@@ -5,7 +5,7 @@ import torch
 import joblib
 import pandas as pd
 import sklearn.pipeline as pipeline
-from sklearn.utils import _print_elapsed_time
+# from sklearn.utils import _print_elapsed_time
 from amhelpers.amhelpers import seed_hash
 
 from .models import hparam_registry as hprm
@@ -16,7 +16,8 @@ from . import (
     RECURRENT_NET_ESTIMATORS,
     OTHER_ESTIMATORS
 )
-
+import json
+import numpy as np
 
 ALL_NET_ESTIMATORS = NET_ESTIMATORS | RECURRENT_NET_ESTIMATORS
 CPLEX_PARAM_VALUE_BOUND = 20e8
@@ -103,9 +104,10 @@ def _create_estimator(
     **kwargs
 ):
     params = _get_estimator_params(config, estimator_name, **kwargs)
-
+    print(json.dumps(params, default=str, indent=4))
     if estimator_name in NET_ESTIMATORS:
-        return NET_ESTIMATORS[estimator_name](**params)
+        return NET_ESTIMATORS[estimator_name](**params) 
+    # SDT classifier which is a instance of nn.Module
     
     if estimator_name in RECURRENT_NET_ESTIMATORS:
         if estimator_name.startswith('truncated'):
@@ -126,17 +128,20 @@ class Pipeline(pipeline.Pipeline):
         super().__init__(steps, memory=memory, verbose=verbose)
 
     def fit(self, X, y=None, **fit_params):
+        # there are valid dataset in the fit_params
         fit_params_steps = self._check_fit_params(**fit_params)
         Xt = self._fit(X, y, **fit_params_steps)
-        with _print_elapsed_time('Pipeline', self._log_message(len(self.steps) - 1)):
-            if self._final_estimator != 'passthrough':
-                fit_params_last_step = fit_params_steps[self.steps[-1][0]]
-                Xt_valid = fit_params_last_step.get('X_valid', None)
-                if Xt_valid is not None:
-                    for _, _, transform in self._iter(with_final=False):
-                        Xt_valid = transform.transform(Xt_valid)
-                    fit_params_last_step['X_valid'] = Xt_valid
-                self._final_estimator.fit(Xt, y, **fit_params_last_step)
+        Xt = np.array(X)
+        # with _print_elapsed_time('Pipeline', self._log_message(len(self.steps) - 1)):
+        if self._final_estimator != 'passthrough':
+            fit_params_last_step = fit_params_steps[self.steps[-1][0]]
+            Xt_valid = fit_params_last_step.get('X_valid', None)
+            if Xt_valid is not None:
+                for _, _, transform in self._iter(with_final=False):
+                    Xt_valid = transform.transform(Xt_valid)
+                fit_params_last_step['X_valid'] = Xt
+            # Xt: pd.DataFrame = Xt.values
+            self._final_estimator.fit(Xt, y, **fit_params_last_step)
         return self
     
     def score(self, X, y=None, **score_params):
@@ -158,13 +163,16 @@ def create_pipeline(config, estimator_name):
 
     if estimator_name in ALL_NET_ESTIMATORS:
         # Infer input/output dimensions from training data.
+        # print(len(data_handler.get_splits()))
         X_train, y_train = data_handler.get_splits()[0]
         if estimator_name.startswith('truncated'):
             X_train = drop_shifted_columns(X_train)
-        input_dim = len(get_feature_names(preprocessor, X_train, y_train))
+        input_dim = X_train.shape[1]# len(get_feature_names(preprocessor, X_train, y_train))
         output_dim = len(set(y_train))
     else:
         input_dim = output_dim = None
+    
+    print(input_dim, output_dim)
     
     estimator = _create_estimator(
         config,

@@ -111,6 +111,8 @@ def pad_pack_sequences(batch):
 def _validate_dataset_inputs(X, y):
     assert isinstance(X, np.ndarray)
     if y is not None:
+        if not isinstance(y, np.ndarray):
+            y = y.values
         assert isinstance(y, np.ndarray)
 
 
